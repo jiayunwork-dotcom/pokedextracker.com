@@ -367,6 +367,10 @@ cmd/scratch
 !internal/webapp/dist/
 internal/webapp/dist/*
 !internal/webapp/dist/.gitkeep
+# Source maps for Sentry, generated next to the embedded build and uploaded by
+# scripts/deploy.sh. They are never part of the image or the checkout.
+internal/webapp/sourcemaps/
+internal/webapp/dist/sourcemaps/
 # Logs from the Playwright browser tool used during QA
 .playwright-mcp/
 # Playwright results

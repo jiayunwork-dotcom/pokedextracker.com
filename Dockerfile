@@ -25,10 +25,15 @@ COPY app app
 RUN mkdir -p internal/webapp/dist && pnpm build \
  && test -f internal/webapp/dist/index.html
 
-# Just the frontend build, which the deploy script exports to upload source
-# maps for exactly the files in the image.
+# Just the frontend build, which the deploy script exports to check that the
+# source maps pair with exactly the files in the image.
 FROM scratch AS web-dist
 COPY --from=web /src/internal/webapp/dist /
+
+# The source maps never go in the image: the build writes them next to the
+# embedded build so the deploy script can upload them to Sentry separately.
+FROM scratch AS web-sourcemaps
+COPY --from=web /src/internal/webapp/dist/sourcemaps /
 
 FROM --platform=$BUILDPLATFORM golang:1.27.0 AS api
 WORKDIR /app

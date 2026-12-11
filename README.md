@@ -229,4 +229,9 @@ change a secret with `--stage` and then deploy, to have it checked first.
 Errors go to [Sentry](https://sentry.io/): the API reports to the `backend`
 project when its `SENTRY_DSN` Fly secret is set, and the frontend reports to the
 `frontend` project everywhere but development. Source maps are uploaded only when
-`SENTRY_AUTH_TOKEN` (an organization token) is in `.env`.
+`SENTRY_AUTH_TOKEN` (an organization token) is in `.env`. The build keeps the
+maps out of the image, in `internal/webapp/dist/sourcemaps`, as "hidden" maps:
+the public scripts and styles neither contain nor reference a map, and each
+script and its map carry a matching debug ID Sentry pairs them by. The deploy
+script only uploads a map when it matches that build's script, so a stale map
+can never be uploaded for a new script.

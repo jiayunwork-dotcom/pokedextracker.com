@@ -29,7 +29,6 @@ func testHandlerWith(t *testing.T, index string, headScript HeadScript) http.Han
 		".gitkeep":                        {},
 		"index.html":                      {Data: []byte(index + strings.Repeat(" ", 2048))},
 		"assets/index-B80ZTyZ2.js":        {Data: []byte(strings.Repeat("console.log(1);\n", 200))},
-		"assets/index-B80ZTyZ2.js.map":    {Data: []byte("{}")},
 		"assets/pokesprite-B-apAC5_.webp": {Data: []byte("webp")},
 		"og.png":                          {Data: []byte("png")},
 		"favicon/favicon-16x16.png":       {Data: []byte("icon")},
@@ -59,7 +58,6 @@ func TestCacheHeaders(t *testing.T) {
 		"/version":                         "no-cache",
 		"/u/ash/living-dex":                "no-cache",
 		"/assets/index-B80ZTyZ2.js":        "public, max-age=31536000, immutable",
-		"/assets/index-B80ZTyZ2.js.map":    "public, max-age=31536000, immutable",
 		"/assets/pokesprite-B-apAC5_.webp": "public, max-age=31536000, immutable",
 		"/og.png":                          "public, max-age=3600",
 		"/favicon/favicon-16x16.png":       "public, max-age=3600",
@@ -99,6 +97,21 @@ func TestMissingFilesAreNotFound(t *testing.T) {
 	w := get(h, http.MethodGet, "/does-not-exist.png", nil)
 
 	assert.Equal(t, http.StatusNotFound, w.Code, "a missing file isn't answered with index.html")
+}
+
+func TestSourceMapsAreNeverServed(t *testing.T) {
+	t.Parallel()
+
+	// The build keeps source maps out of the embedded files; they go to a
+	// separate directory for Sentry. A request for one must not fall through
+	// to the frontend's index.html, which would serve the app with a 200 for
+	// a map URL.
+	h := testHandler(t)
+
+	w := get(h, http.MethodGet, "/assets/index-B80ZTyZ2.js.map", nil)
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.NotContains(t, w.Body.String(), "<html")
 }
 
 func TestETagRevalidation(t *testing.T) {

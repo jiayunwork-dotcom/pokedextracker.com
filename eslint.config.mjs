@@ -79,4 +79,11 @@ export default defineConfig(
     files: ["*.{js,mjs,ts,mts}", "e2e/**/*.ts"],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Shell-adjacent Node scripts are CLIs, so printing to the terminal is
+    // their normal output rather than a stray log.
+    files: ["scripts/**/*.{js,mjs}"],
+    languageOptions: { globals: globals.node },
+    rules: { "no-console": "off" },
+  },
 );

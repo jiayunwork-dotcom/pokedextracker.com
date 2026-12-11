@@ -43,7 +43,8 @@ description = "Remove build artifacts"
 run = [
   "go clean",
   "rm -rf ./build coverage.out",
-  # The frontend build embedded into the binary; the placeholder stays.
+  # The frontend build embedded into the binary, and its Sentry source maps;
+  # the placeholder stays.
   "find internal/webapp/dist -mindepth 1 ! -name .gitkeep -delete",
 ]
 

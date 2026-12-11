@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react";
 import { type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
+import { relocateSourceMaps } from "./app/utils/relocate-source-maps";
+
 // Other machines on the network reach the dev server by this machine's name,
 // which mDNS advertises with a .local suffix.
 const machine = hostname().toLowerCase();
@@ -42,7 +44,12 @@ export default defineConfig({
     // without a frontend.
     outDir: "../internal/webapp/dist",
     emptyOutDir: true,
-    sourcemap: true,
+    // "hidden" generates the maps Sentry needs without writing a
+    // sourceMappingURL comment, so the public scripts and styles neither
+    // embed nor reference a map. The relocate-source-maps plugin then moves
+    // the maps themselves out of this directory into a sibling sourcemaps
+    // directory that is never embedded.
+    sourcemap: "hidden",
     // The app ships as one bundle, a little over Vite's default limit of
     // 500 kB. This limit still warns when a dependency makes it jump, like
     // the 2 MB table the slug package used to bring in.
@@ -53,6 +60,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     developmentVersion(),
+    relocateSourceMaps(),
     // Stamps each script and its source map with a matching debug ID, so
     // Sentry can pair them up whichever host serves the script. It only
     // stamps: the deploy script uploads the source maps (scripts/deploy.sh),

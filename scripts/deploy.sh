@@ -75,33 +75,53 @@ if [ -n "$SENTRY_AUTH_TOKEN" ]; then
   echo
 
   # Export the frontend stage of the same build (it's cached, so these are
-  # the exact files in the image) and upload its source maps. The build
-  # stamped each script and its map with a matching debug ID (see
-  # vite.config.mts), which is how Sentry pairs them up, so one upload covers
-  # every host and deploy that serves these files.
+  # the exact files in the image) and its source maps. The build writes the
+  # maps outside the embedded directory and stamps each script and map with a
+  # matching debug ID (see vite.config.mts), which is how Sentry pairs them
+  # up, so one upload covers every host and deploy that serves these files.
   WEB_DIR=$(mktemp -d)
-  trap 'rm -rf "$WEB_DIR"' EXIT
+  MAP_DIR=$(mktemp -d)
+  UPLOAD_DIR=""
+  cleanup() {
+    rm -rf "$WEB_DIR" "$MAP_DIR" ${UPLOAD_DIR:+"$UPLOAD_DIR"}
+  }
+  trap cleanup EXIT
   DOCKER_BUILDKIT=1 docker buildx build \
     --builder multiarch \
     --file Dockerfile \
     --target web-dist \
     --output type=local,dest="$WEB_DIR" \
     .
+  DOCKER_BUILDKIT=1 docker buildx build \
+    --builder multiarch \
+    --file Dockerfile \
+    --target web-sourcemaps \
+    --output type=local,dest="$MAP_DIR" \
+    .
 
-  # Vite puts the built scripts, with their source maps, in assets/.
-  shopt -s nullglob
-  script_paths=("$WEB_DIR"/assets/*.js)
-  if [ ${#script_paths[@]} -eq 0 ]; then
-    echo "No assets/*.js in the frontend build; can't upload source maps." >&2
-    exit 1
-  fi
-  # The site works without source maps, so a failed upload is a warning
-  # rather than a reason to stop the deploy.
-  if ! pnpm exec sentry-cli sourcemaps upload \
-    --org pokedextracker \
-    --project frontend \
-    "$WEB_DIR/assets"; then
-    echo -e "\n\033[1;33m==> Couldn't upload the source maps; continuing\033[0m"
+  # Refuse to upload unless every script in the image has a map from this
+  # same build, with the same name and debug ID. Without this, an old map left
+  # behind by a previous build could be paired with a new script, and Sentry
+  # would resolve its stack frames to the wrong code. The site works without
+  # source maps, so a failure here is a warning, not a stopped deploy.
+  if ! node "$(dirname "$0")/check-sourcemaps.mjs" "$WEB_DIR" "$MAP_DIR"; then
+    echo -e "\n\033[1;33m==> Skipping the source map upload; continuing\033[0m"
+  else
+    # Upload the delivered scripts together with their maps so Sentry has the
+    # exact bytes the image serves, paired through the debug ID. A rejected
+    # upload is likewise a warning, not a reason to stop the deploy.
+    UPLOAD_DIR=$(mktemp -d)
+    (
+      shopt -s nullglob
+      cp "$WEB_DIR"/assets/*.js "$UPLOAD_DIR"/
+      cp "$MAP_DIR"/*.js.map "$UPLOAD_DIR"/
+    )
+    if ! pnpm exec sentry-cli sourcemaps upload \
+      --org pokedextracker \
+      --project frontend \
+      "$UPLOAD_DIR"; then
+      echo -e "\n\033[1;33m==> Couldn't upload the source maps; continuing\033[0m"
+    fi
   fi
 
   echo

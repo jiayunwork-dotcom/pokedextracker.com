@@ -38,18 +38,22 @@ const versionFile = "version"
 // be cached forever too.
 const hashedAssets = "assets/"
 
-// assetExtensions are file types the build contains. A missing path with one
-// of these is a 404; any other path is a frontend route, even if it has a dot
-// in it (like a dex slug).
+// assetExtensions are file types the build can contain. A missing path with
+// one of these is a 404; any other path is a frontend route, even if it has a
+// dot in it (like a dex slug). ".map" stays listed even though source maps
+// are never embedded (the frontend writes them to a separate directory for
+// Sentry): it keeps a request for a map a missing-asset 404 instead of a
+// frontend route answered with index.html.
 var assetExtensions = map[string]bool{
 	".css": true, ".gif": true, ".ico": true, ".jpeg": true, ".jpg": true, ".js": true, ".json": true,
 	".map": true, ".png": true, ".svg": true, ".txt": true, ".webp": true, ".xml": true,
 }
 
 // compressible are the text types worth gzipping. Images are already
-// compressed.
+// compressed. Source maps never reach the embedded build, so they aren't
+// listed.
 var compressible = map[string]bool{
-	"": true, ".css": true, ".html": true, ".js": true, ".json": true, ".map": true, ".svg": true, ".txt": true, ".xml": true,
+	"": true, ".css": true, ".html": true, ".js": true, ".json": true, ".svg": true, ".txt": true, ".xml": true,
 }
 
 // minimumGzipSize skips files too small to be worth compressing.
